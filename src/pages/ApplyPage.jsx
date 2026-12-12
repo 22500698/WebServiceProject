@@ -3,13 +3,15 @@ import { useLocation, useNavigate, Navigate } from "react-router-dom";
 import api from "../api";
 import { formatTimes, getErrorMessage, shuffle } from "../utils";
 
+const MAX_CREDIT = 18;
+
 function ApplyPage() {
     const location = useLocation();
     const navigate = useNavigate();
     const data = location.state;
     const startRef = useRef(Date.now());
     const [now, setNow] = useState(Date.now());
-    const [lectures, setLectures] = useState([]);
+    const [lectures] = useState(() => shuffle(data?.lectures || []));
     const [picked, setPicked] = useState([]);
     const [toast, setToast] = useState("");
     const [result, setResult] = useState(null);
@@ -19,7 +21,6 @@ function ApplyPage() {
         if (!data) {
             return;
         }
-        api.get("/api/lectures").then((res) => setLectures(shuffle(res.data)));
         const timer = setInterval(() => setNow(Date.now()), 47);
         return () => {
             clearInterval(timer);
@@ -55,20 +56,47 @@ function ApplyPage() {
         setTimeout(() => setToast(""), 1200);
     };
 
+    const rankOf = (id) => data.priorities.findIndex((p) => p.id === id) + 1;
+    const next = data.priorities.find((p) => !picked.includes(p.id));
+
+    const checkRules = (lec) => {
+        if (picked.includes(lec.id)) {
+            return "이미 신청한 분반입니다.";
+        }
+        if (next && next.id !== lec.id) {
+            return rankOf(next.id) + "순위 과목을 먼저 신청하세요.";
+        }
+        const mine = lectures.filter((l) => picked.includes(l.id));
+        if (mine.some((l) => l.subjectName === lec.subjectName)) {
+            return "이미 같은 과목을 신청했습니다.";
+        }
+        if (mine.reduce((sum, l) => sum + l.credit, 0) + lec.credit > MAX_CREDIT) {
+            return "최대 " + MAX_CREDIT + "학점까지 신청할 수 있습니다.";
+        }
+        const clash = mine.find((l) => l.times.some((t) => lec.times.some((u) => u.day === t.day && u.period === t.period)));
+        if (clash) {
+            return clash.subjectName + "와(과) 시간이 겹칩니다.";
+        }
+        return null;
+    };
+
     const handleSave = () => {
         const lec = confirm;
         setConfirm(null);
-        if (result || picked.includes(lec.id)) {
+        if (result) {
             return;
         }
-        api
-            .post("/api/register", { lectureId: lec.id })
-            .then(() => setPicked((prev) => [...prev, lec.id]))
-            .catch((err) => showToast(getErrorMessage(err)));
+        const error = checkRules(lec);
+        if (error) {
+            showToast(error);
+            return;
+        }
+        setPicked((prev) => [...prev, lec.id]);
+        api.post("/api/register", { lectureId: lec.id }).catch((err) => {
+            setPicked((prev) => prev.filter((id) => id !== lec.id));
+            showToast(getErrorMessage(err));
+        });
     };
-
-    const rankOf = (id) => data.priorities.findIndex((p) => p.id === id) + 1;
-    const next = data.priorities.find((p) => !picked.includes(p.id));
 
     return (
         <div className="apply">

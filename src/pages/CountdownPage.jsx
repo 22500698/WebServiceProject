@@ -1,17 +1,35 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, Navigate } from "react-router-dom";
-import { formatTimes } from "../utils";
+import { useNavigate, Navigate } from "react-router-dom";
+import { formatTimes, getErrorMessage } from "../utils";
+
+export const pendingEnter = { current: null };
 
 function CountdownPage() {
-    const location = useLocation();
     const navigate = useNavigate();
-    const data = location.state;
+    const [pending] = useState(() => pendingEnter.current);
+    const request = pending?.request;
+    const [data, setData] = useState(pending?.data || null);
+    const [confirmed, setConfirmed] = useState(false);
     const [count, setCount] = useState(3);
 
     useEffect(() => {
-        if (!data) {
+        if (!request) {
             return;
         }
+        pendingEnter.current = null;
+        request
+            .then((res) => {
+                if (res.data.ok) {
+                    setData((prev) => (prev ? { ...prev, priorities: res.data.priorities, lectures: res.data.lectures } : res.data));
+                    setConfirmed(true);
+                } else {
+                    navigate("/student", { replace: true, state: { popup: res.data } });
+                }
+            })
+            .catch((err) => {
+                alert(getErrorMessage(err));
+                navigate("/student", { replace: true });
+            });
         const timer = setInterval(() => {
             setCount((c) => c - 1);
         }, 1000);
@@ -19,13 +37,24 @@ function CountdownPage() {
     }, []);
 
     useEffect(() => {
-        if (data && count <= 0) {
+        if (confirmed && count <= 0) {
             navigate("/student/apply", { state: data, replace: true });
         }
-    }, [count]);
+    }, [count, confirmed]);
+
+    if (!request) {
+        return <Navigate to="/student" />;
+    }
 
     if (!data) {
-        return <Navigate to="/student" />;
+        return (
+            <div className="countdown">
+                <p className="count-line">
+                    <b>{Math.max(count, 0)}</b>초 후 수강신청이 시작됩니다.
+                </p>
+                <p className="empty-note">입장 정보를 불러오는 중...</p>
+            </div>
+        );
     }
 
     return (
