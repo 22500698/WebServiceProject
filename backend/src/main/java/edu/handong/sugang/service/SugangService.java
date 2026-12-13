@@ -32,6 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class SugangService {
 
     private static final int MAX_CREDIT = 18;
+    private static final String DEMO_EMAIL = "demo@demo.local";
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
 
@@ -58,6 +59,14 @@ public class SugangService {
 
     public UserDto me(Long id) {
         return UserDto.from(getStudent(id));
+    }
+
+    @Transactional
+    public UserDto demoLogin() {
+        Student demo = studentRepository.findByEmail(DEMO_EMAIL)
+                .orElseGet(() -> studentRepository.save(new Student("시연용 계정", DEMO_EMAIL)));
+        seedIfEmpty(demo);
+        return UserDto.from(demo);
     }
 
     @Transactional
@@ -89,27 +98,26 @@ public class SugangService {
 
     public List<LectureDto> practiceLectures(Long studentId) {
         getStudent(studentId);
-        return List.copyOf(lectures().values());
+        return List.copyOf(lectures(studentId).values());
     }
 
-    private volatile Map<Long, LectureDto> lectureCache;
+    private final Map<Long, Map<Long, LectureDto>> lectureCache = new ConcurrentHashMap<>();
 
-    private Map<Long, LectureDto> lectures() {
-        Map<Long, LectureDto> cache = lectureCache;
-        if (cache == null) {
+    private Map<Long, LectureDto> lectures(Long studentId) {
+        return lectureCache.computeIfAbsent(studentId, id -> {
             Map<Long, LectureDto> loaded = new LinkedHashMap<>();
-            lectureRepository.findAll().forEach(l -> loaded.put(l.getId(), LectureDto.from(l)));
-            cache = Collections.unmodifiableMap(loaded);
-            lectureCache = cache;
-        }
-        return cache;
+            lectureRepository.findByCreator(studentRepository.getReferenceById(id))
+                    .forEach(l -> loaded.put(l.getId(), LectureDto.from(l)));
+            return Collections.unmodifiableMap(loaded);
+        });
     }
 
-    private void clearLectureCacheAfterCommit() {
+    private void clearLectureCacheAfterCommit(Long studentId) {
+        lectureCache.remove(studentId);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                lectureCache = null;
+                lectureCache.remove(studentId);
             }
         });
     }
@@ -130,7 +138,7 @@ public class SugangService {
         Student student = studentRepository.getReferenceById(studentId);
         PracticeRecord practice = practiceRecordRepository.findTopByStudentAndFinishedFalseOrderByIdDesc(student)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "진행 중인 연습이 없습니다. 홈에서 다시 입장하세요."));
-        Map<Long, LectureDto> all = lectures();
+        Map<Long, LectureDto> all = lectures(studentId);
         LectureDto lecture = all.get(lectureId);
         if (lecture == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "없는 분반입니다.");
@@ -176,7 +184,7 @@ public class SugangService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "정원이 가득 찼습니다.");
         }
         registrationRepository.save(new Registration(student, lectureRepository.getReferenceById(lectureId)));
-        if (mineIds.size() + 1 >= 8) {
+        if (mineIds.size() + 1 >= practice.getTargetCount()) {
             clearRecordsAfterCommit(studentId);
             practice.finish(mineIds.size() + 1, now - practice.getStartMs());
         }
@@ -199,12 +207,9 @@ public class SugangService {
         Student me = getStudent(studentId);
         checkDuplicateTimes(req.times());
 
-        Subject subject = subjectRepository.findByNameIgnoringSpaces(req.subjectName().replace(" ", ""))
+        Subject subject = subjectRepository.findMineByNameIgnoringSpaces(me, req.subjectName().replace(" ", ""))
                 .stream().findFirst().orElse(null);
         List<Lecture> existing = subject == null ? List.of() : lectureRepository.findBySubject(subject);
-        if (existing.stream().anyMatch(l -> !l.isCreatedBy(me))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "다른 사용자가 이미 개설한 과목입니다.");
-        }
         if (subject != null && subject.getCredit() != req.credit()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "같은 이름의 과목이 이미 " + subject.getCredit() + "학점으로 있습니다.");
@@ -224,7 +229,7 @@ public class SugangService {
         Lecture lecture = new Lecture(subject, prof, req.classNum(), req.maxCount());
         lecture.setCreator(me);
         req.times().forEach(t -> lecture.addTime(t.day(), t.period()));
-        clearLectureCacheAfterCommit();
+        clearLectureCacheAfterCommit(studentId);
         return LectureDto.from(lectureRepository.save(lecture));
     }
 
@@ -237,7 +242,7 @@ public class SugangService {
         if (lecture.getClassNum() == 1 && lectureRepository.findBySubject(lecture.getSubject()).size() > 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "2분반을 먼저 삭제하세요.");
         }
-        clearLectureCacheAfterCommit();
+        clearLectureCacheAfterCommit(studentId);
         registrationRepository.deleteAll(registrationRepository.findByLecture(lecture));
         lectureRepository.delete(lecture);
         if (lectureRepository.findBySubject(lecture.getSubject()).isEmpty()) {
@@ -275,10 +280,13 @@ public class SugangService {
             return new EnterDto(false, time, message, sec, level.getLabel(), level.getSeconds(), List.of(), List.of());
         }
 
+        Map<Long, LectureDto> cache = lectures(studentId);
+        if (cache.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "개설한 과목이 없습니다. 과목을 먼저 개설하세요.");
+        }
         closePractice(student);
         clearRegistrations(student);
 
-        Map<Long, LectureDto> cache = lectures();
         List<LectureDto> all = new ArrayList<>(cache.values());
         Collections.shuffle(all);
         int size = Math.min(3, all.size());
@@ -288,7 +296,8 @@ public class SugangService {
                 : all.subList(0, size);
         String ids = String.join(",", top.stream().map(l -> String.valueOf(l.id())).toList());
 
-        practiceRecordRepository.save(new PracticeRecord(student, level, ids, now + 3000, msInMinute));
+        int target = (int) all.stream().map(LectureDto::subjectName).distinct().count();
+        practiceRecordRepository.save(new PracticeRecord(student, level, ids, now + 3000, msInMinute, target));
         return new EnterDto(true, time, "입장 성공", sec, level.getLabel(), level.getSeconds(), List.copyOf(top), all);
     }
 
@@ -351,30 +360,27 @@ public class SugangService {
         registrationRepository.deleteAllOf(student);
     }
 
-    @Transactional
-    public void seed() {
-        if (lectureRepository.count() > 0) {
+    private void seedIfEmpty(Student me) {
+        if (lectureRepository.existsByCreator(me)) {
             return;
         }
-        Professor kim = professorRepository.save(new Professor("김교수"));
-        Professor park = professorRepository.save(new Professor("박교수"));
-        Professor lee = professorRepository.save(new Professor("이교수"));
-        Professor choi = professorRepository.save(new Professor("최교수"));
-        Professor jung = professorRepository.save(new Professor("정교수"));
-        Professor han = professorRepository.save(new Professor("한교수"));
-        addLecture("자료구조", 3, kim, Day.MON, 1, Day.WED, 1);
-        addLecture("웹서비스개발", 3, park, Day.TUE, 2, Day.THU, 2);
-        addLecture("데이터베이스", 2, lee, Day.MON, 3, null, 0);
-        addLecture("컴퓨터구조", 2, kim, Day.TUE, 4, null, 0);
-        addLecture("선형대수", 2, choi, Day.WED, 3, null, 0);
-        addLecture("영어회화", 2, jung, Day.THU, 4, null, 0);
-        addLecture("대학글쓰기", 2, han, Day.FRI, 1, null, 0);
-        addLecture("확률과통계", 2, choi, Day.FRI, 3, null, 0);
+        addLecture(me, "자료구조", 3, "김교수", Day.MON, 1, Day.WED, 1);
+        addLecture(me, "웹서비스개발", 3, "박교수", Day.TUE, 2, Day.THU, 2);
+        addLecture(me, "데이터베이스", 2, "이교수", Day.MON, 3, null, 0);
+        addLecture(me, "컴퓨터구조", 2, "김교수", Day.TUE, 4, null, 0);
+        addLecture(me, "선형대수", 2, "최교수", Day.WED, 3, null, 0);
+        addLecture(me, "영어회화", 2, "정교수", Day.THU, 4, null, 0);
+        addLecture(me, "대학글쓰기", 2, "한교수", Day.FRI, 1, null, 0);
+        addLecture(me, "확률과통계", 2, "최교수", Day.FRI, 3, null, 0);
+        clearLectureCacheAfterCommit(me.getId());
     }
 
-    private void addLecture(String name, int credit, Professor prof, Day d1, int p1, Day d2, int p2) {
+    private void addLecture(Student me, String name, int credit, String profName, Day d1, int p1, Day d2, int p2) {
+        Professor prof = professorRepository.findFirstByName(profName)
+                .orElseGet(() -> professorRepository.save(new Professor(profName)));
         Subject subject = subjectRepository.save(new Subject(name, credit));
         Lecture lecture = new Lecture(subject, prof, 1, 100);
+        lecture.setCreator(me);
         lecture.addTime(d1, p1);
         if (d2 != null) {
             lecture.addTime(d2, p2);

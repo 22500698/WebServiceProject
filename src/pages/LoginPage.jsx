@@ -24,6 +24,16 @@ function LoginPage() {
     window.google.accounts.id.renderButton(googleBtn.current, { theme: "outline", size: "large" });
   }, []);
 
+  const demoLogin = () => {
+    axios
+      .post(API_URL + "/api/user/demo")
+      .then((r) => {
+        login(r.data);
+        window.location.href = "/";
+      })
+      .catch((e) => alert(e.response?.data?.message || "시연용 계정 로그인에 실패했습니다."));
+  };
+
   return (
     <div className="login-page">
       <h1>모의 수강신청 사이트</h1>
@@ -34,6 +44,9 @@ function LoginPage() {
           <h2>로그인</h2>
           <p>예비수강 등록, 수강신청 연습, 기록 조회</p>
           <div ref={googleBtn} />
+          <button className="btn btn-light demo-btn" onClick={demoLogin}>
+            시연용 계정으로 둘러보기
+          </button>
         </div>
       </div>
     </div>

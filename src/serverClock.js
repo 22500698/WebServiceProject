@@ -3,7 +3,7 @@ import api from "./api";
 
 let offset = 0;
 
-export function syncServerTime() {
+function syncServerTime() {
     const sent = Date.now();
     return api.get("/api/server-time").then((res) => {
         const received = Date.now();

@@ -64,7 +64,7 @@ function RecordsPage() {
                             <Result success={recent.success} />
                         </dd>
                         <dt>신청 과목</dt>
-                        <dd>{recent.count} / 8</dd>
+                        <dd>{recent.count} / {recent.target}</dd>
                         <dt>난이도</dt>
                         <dd>{recent.level}</dd>
                         <dt>걸린 시간</dt>
@@ -100,7 +100,7 @@ function RecordsPage() {
                                 <th>{label}</th>
                                 {r ? (
                                     <>
-                                        <td>{r.count} / 8</td>
+                                        <td>{r.count} / {r.target}</td>
                                         <td>{r.elapsedSec.toFixed(3)}초</td>
                                         <td>
                                             <Result success={r.success} />

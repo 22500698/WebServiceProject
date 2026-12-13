@@ -32,6 +32,11 @@ public class SugangController {
         return service.googleLogin(body.get("credential"));
     }
 
+    @PostMapping("/user/demo")
+    public UserDto demo() {
+        return service.demoLogin();
+    }
+
     @GetMapping("/lectures")
     public List<LectureDto> lectures(@RequestHeader("X-User-Id") Long studentId) {
         return service.practiceLectures(studentId);

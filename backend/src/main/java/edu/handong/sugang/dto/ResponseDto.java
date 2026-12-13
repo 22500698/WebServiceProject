@@ -28,10 +28,10 @@ public class ResponseDto {
                            String levelLabel, int limitSec, List<LectureDto> priorities, List<LectureDto> lectures) {
     }
 
-    public record RecordDto(String level, int count, boolean success, double elapsedSec, double delaySec,
+    public record RecordDto(String level, int count, int target, boolean success, double elapsedSec, double delaySec,
                             LocalDateTime createdAt) {
         public static RecordDto from(PracticeRecord p) {
-            return new RecordDto(p.getLevel().getLabel(), p.getSuccessCount(), p.isSuccess(),
+            return new RecordDto(p.getLevel().getLabel(), p.getSuccessCount(), p.getTargetCount(), p.isSuccess(),
                     p.getElapsedMs() / 1000.0, p.getDelayMs() / 1000.0, p.getCreatedAt());
         }
     }
