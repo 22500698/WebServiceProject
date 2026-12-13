@@ -12,6 +12,7 @@ function ApplyPage() {
     const startRef = useRef(Date.now());
     const [now, setNow] = useState(Date.now());
     const [lectures] = useState(() => shuffle(data?.lectures || []));
+    const target = new Set(lectures.map((l) => l.subjectName)).size;
     const [picked, setPicked] = useState([]);
     const [toast, setToast] = useState("");
     const [result, setResult] = useState(null);
@@ -41,7 +42,7 @@ function ApplyPage() {
     }, [left]);
 
     useEffect(() => {
-        if (picked.length === 8 && !result) {
+        if (picked.length === target && !result) {
             setResult({ success: true, sec: (Date.now() - startRef.current) / 1000 });
             setTimeout(() => navigate("/student", { replace: true }), 2000);
         }
@@ -104,7 +105,7 @@ function ApplyPage() {
                 <div className="apply-row">
                     <span className={left <= 2 ? "apply-time danger" : "apply-time"}>{left.toFixed(2)}초</span>
                     <span className="apply-count">
-                        <b>{picked.length}</b> / 8
+                        <b>{picked.length}</b> / {target}
                     </span>
                 </div>
                 <div className="time-bar">
@@ -168,7 +169,7 @@ function ApplyPage() {
                     <div className="popup">
                         <h3 className={result.success ? "popup-title green" : "popup-title red"}>{result.success ? "성공!" : "시간 초과"}</h3>
                         <p className="popup-text">
-                            {result.success ? "8과목을 " + result.sec.toFixed(3) + "초 만에 신청했습니다." : "8과목 중 " + result.count + "과목을 신청했습니다."}
+                            {result.success ? target + "과목을 " + result.sec.toFixed(3) + "초 만에 신청했습니다." : target + "과목 중 " + result.count + "과목을 신청했습니다."}
                         </p>
                         <span className="popup-note">잠시 후 홈으로 돌아갑니다</span>
                     </div>

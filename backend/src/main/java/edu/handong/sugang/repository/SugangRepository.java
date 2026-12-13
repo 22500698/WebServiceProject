@@ -22,12 +22,15 @@ public interface SugangRepository {
     }
 
     interface SubjectRepository extends JpaRepository<Subject, Long> {
-        @Query("select s from Subject s where replace(s.name, ' ', '') = :key order by s.id")
-        List<Subject> findByNameIgnoringSpaces(@Param("key") String key);
+        @Query("select distinct l.subject from Lecture l where l.creator = :creator"
+                + " and replace(l.subject.name, ' ', '') = :key")
+        List<Subject> findMineByNameIgnoringSpaces(@Param("creator") Student creator, @Param("key") String key);
     }
 
     interface LectureRepository extends JpaRepository<Lecture, Long> {
         List<Lecture> findByCreator(Student creator);
+
+        boolean existsByCreator(Student creator);
 
         List<Lecture> findBySubject(Subject subject);
 
@@ -52,11 +55,7 @@ public interface SugangRepository {
 
         List<Registration> findByLecture(Lecture lecture);
 
-        boolean existsByStudentAndLecture(Student student, Lecture lecture);
-
         Optional<Registration> findByStudentAndLecture(Student student, Lecture lecture);
-
-        boolean existsByStudentAndLecture_Subject(Student student, Subject subject);
 
         long countByStudent(Student student);
 
@@ -69,8 +68,6 @@ public interface SugangRepository {
     }
 
     interface PracticeRecordRepository extends JpaRepository<PracticeRecord, Long> {
-        Optional<PracticeRecord> findFirstByStudentAndFinishedFalseOrderByIdDesc(Student student);
-
         @Lock(LockModeType.PESSIMISTIC_WRITE)
         Optional<PracticeRecord> findTopByStudentAndFinishedFalseOrderByIdDesc(Student student);
 

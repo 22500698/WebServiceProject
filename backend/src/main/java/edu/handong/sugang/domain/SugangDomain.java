@@ -84,7 +84,7 @@ public class SugangDomain {
         @GeneratedValue(strategy = GenerationType.IDENTITY)
         private Long id;
 
-        @Column(nullable = false, unique = true)
+        @Column(nullable = false)
         private String name;
 
         @Column(nullable = false)
@@ -158,17 +158,6 @@ public class SugangDomain {
             times.add(new LectureTime(this, day, period));
         }
 
-        public boolean overlaps(List<LectureTime> others) {
-            for (LectureTime a : times) {
-                for (LectureTime b : others) {
-                    if (a.sameSlot(b)) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
         public Long getId() { return id; }
         public Subject getSubject() { return subject; }
         public Professor getProfessor() { return professor; }
@@ -202,10 +191,6 @@ public class SugangDomain {
             this.lecture = lecture;
             this.day = day;
             this.period = period;
-        }
-
-        public boolean sameSlot(LectureTime other) {
-            return day == other.day && period == other.period;
         }
 
         public Day getDay() { return day; }
@@ -267,6 +252,9 @@ public class SugangDomain {
         @Column(nullable = false)
         private boolean finished;
 
+        @Column(nullable = false)
+        private int targetCount;
+
         private int successCount;
 
         private boolean success;
@@ -279,12 +267,13 @@ public class SugangDomain {
         protected PracticeRecord() {
         }
 
-        public PracticeRecord(Student student, Level level, String priorityIds, long startMs, long delayMs) {
+        public PracticeRecord(Student student, Level level, String priorityIds, long startMs, long delayMs, int targetCount) {
             this.student = student;
             this.level = level;
             this.priorityIds = priorityIds;
             this.startMs = startMs;
             this.delayMs = delayMs;
+            this.targetCount = targetCount;
             this.finished = false;
             this.createdAt = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
         }
@@ -292,7 +281,7 @@ public class SugangDomain {
         public void finish(int successCount, long elapsedMs) {
             this.finished = true;
             this.successCount = successCount;
-            this.success = successCount >= 8;
+            this.success = successCount >= getTargetCount();
             this.elapsedMs = elapsedMs;
         }
 
@@ -305,6 +294,7 @@ public class SugangDomain {
         public long getStartMs() { return startMs; }
         public long getDelayMs() { return delayMs; }
         public int getSuccessCount() { return successCount; }
+        public int getTargetCount() { return targetCount; }
         public boolean isSuccess() { return success; }
         public long getElapsedMs() { return elapsedMs; }
         public LocalDateTime getCreatedAt() { return createdAt; }
