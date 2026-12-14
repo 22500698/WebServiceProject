@@ -120,7 +120,7 @@ function HomePage() {
     const menus = [
         { title: "조　회", sub: "최근 기록, 최고 기록", icon: ICONS.search, onClick: () => navigate("/student/records") },
         { title: "과목 개설", sub: "과목 개설 · 내가 개설한 과목 조회/삭제", icon: ICONS.plus, onClick: () => navigate("/student/lectures") },
-        { title: "예비수강", sub: "내 시간표", icon: ICONS.cart, onClick: () => navigate("/student/prereg") },
+        { title: "최근 수강 상세 결과", sub: "최근 연습에서 신청한 과목과 시간표", icon: ICONS.cart, onClick: () => navigate("/student/prereg") },
         { title: "수강신청", sub: "매 분 00~10초에 입장 가능", icon: ICONS.pen, onClick: handleEnter },
     ];
 

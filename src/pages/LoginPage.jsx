@@ -42,7 +42,7 @@ function LoginPage() {
       <div className="login-cards">
         <div className="login-card">
           <h2>로그인</h2>
-          <p>예비수강 등록, 수강신청 연습, 기록 조회</p>
+            <p>수강신청 연습, 최근 수강 결과, 기록 조회</p>
           <div ref={googleBtn} />
           <button className="btn btn-light demo-btn" onClick={demoLogin}>
             시연용 계정으로 둘러보기
