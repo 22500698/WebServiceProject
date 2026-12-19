@@ -845,3 +845,106 @@ select:focus {
 .count-line b {
   font-size: 28px;
 }
+@media (min-width: 768px) {
+  .mobile-page {
+    max-width: 720px;
+    padding: 24px 24px 48px;
+  }
+
+  .header-mobile {
+    max-width: 720px;
+  }
+
+  .menu-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .menu-item:nth-child(odd) {
+    border-right: 1px solid #efefef;
+  }
+
+  .menu-item:nth-last-child(2) {
+    border-bottom: 0;
+  }
+
+  .clock-time {
+    font-size: 56px;
+  }
+}
+
+@media (max-width: 380px) {
+  .mobile-page {
+    padding: 8px 8px 32px;
+  }
+
+  .header-inner {
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .user-box {
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .clock-time {
+    font-size: 38px;
+  }
+
+  .clock-ms {
+    font-size: 20px;
+  }
+
+  .menu-item {
+    min-height: 84px;
+    gap: 14px;
+    padding: 0 14px 0 16px;
+  }
+
+  .menu-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .menu-title {
+    font-size: 17px;
+  }
+
+  .apply-time {
+    font-size: 24px;
+  }
+
+  .lecture-row {
+    padding: 12px;
+  }
+
+  .list-item {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .row {
+    flex-direction: column;
+  }
+
+  .timetable th,
+  .timetable td {
+    height: 40px;
+    font-size: 11px;
+    word-break: keep-all;
+  }
+
+  .timetable tbody th {
+    width: 40px;
+  }
+
+  .kv-list {
+    grid-template-columns: 80px 1fr;
+    font-size: 13px;
+  }
+
+  .login-card {
+    width: 100%;
+  }
+}
